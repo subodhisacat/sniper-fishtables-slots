@@ -11,9 +11,12 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow get, list: if admin() || (hasProfile() && role() == 'staff') || owns(uid);
-      allow create: if (admin() || (manager() && request.resource.data.role == 'user'))
-        && request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt'])
-        && request.resource.data.status == 'active';
+      allow create: if request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt'])
+        && request.resource.data.status == 'active'
+        && ((admin() && request.resource.data.role in ['admin', 'staff', 'user'])
+          || (manager() && request.resource.data.role == 'user')
+          || (owns(uid) && request.resource.data.role == 'user'
+            && request.resource.data.email == request.auth.token.email));
       allow update: if admin() || (manager() && resource.data.role == 'user' && request.resource.data.role == 'user'
         && request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'username']));
