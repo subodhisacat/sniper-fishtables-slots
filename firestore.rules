@@ -1,0 +1,23 @@
+// Data model: games/{gameId}, users/{uid}, credentials/{credentialId},
+// transactions/{transactionId}, and claims/{claimId} are accessed only by
+// authenticated Next.js API routes using Firebase Admin SDK. Browser clients
+// authenticate with Firebase Auth but never read or write Firestore directly.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner(uid) { return isAuthenticated() && request.auth.uid == uid; }
+    function uidUnchanged() { return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid; }
+    function uidNotModified() { return !('userId' in resource.data) || request.resource.data.userId == resource.data.userId; }
+    function isValidUser() { return false; }
+    function isValidGame() { return false; }
+    function isValidCredential() { return false; }
+    function isValidTransaction() { return false; }
+    function isValidClaim() { return false; }
+
+    // Admin SDK API routes bypass these rules. Direct client access is denied.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

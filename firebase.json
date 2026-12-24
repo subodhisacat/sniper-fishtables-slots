@@ -1,0 +1,13 @@
+{
+  "firestore": {
+    "database": "ai-studio-gamevaultvipgami-5b070f8a-302e-4b67-bc82-7c2e05e16a1e",
+    "location": "asia-southeast1",
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  }
+}
