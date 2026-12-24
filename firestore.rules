@@ -1,23 +1,62 @@
-// Data model: games/{gameId}, users/{uid}, credentials/{credentialId},
-// transactions/{transactionId}, and claims/{claimId} are accessed only by
-// authenticated Next.js API routes using Firebase Admin SDK. Browser clients
-// authenticate with Firebase Auth but never read or write Firestore directly.
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAuthenticated() { return request.auth != null; }
-    function isOwner(uid) { return isAuthenticated() && request.auth.uid == uid; }
-    function uidUnchanged() { return !('userId' in request.resource.data) || request.resource.data.userId == request.auth.uid; }
-    function uidNotModified() { return !('userId' in resource.data) || request.resource.data.userId == resource.data.userId; }
-    function isValidUser() { return false; }
-    function isValidGame() { return false; }
-    function isValidCredential() { return false; }
-    function isValidTransaction() { return false; }
-    function isValidClaim() { return false; }
+    function signedIn() { return request.auth != null; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function hasProfile() { return signedIn() && exists(userPath(request.auth.uid)) && get(userPath(request.auth.uid)).data.status == 'active'; }
+    function role() { return get(userPath(request.auth.uid)).data.role; }
+    function admin() { return hasProfile() && role() == 'admin'; }
+    function manager() { return hasProfile() && (role() == 'admin' || role() == 'staff'); }
+    function owns(uid) { return signedIn() && request.auth.uid == uid; }
 
-    // Admin SDK API routes bypass these rules. Direct client access is denied.
-    match /{document=**} {
-      allow read, write: if false;
+    match /users/{uid} {
+      allow get, list: if admin() || (hasProfile() && role() == 'staff') || owns(uid);
+      allow create: if (admin() || (manager() && request.resource.data.role == 'user'))
+        && request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt'])
+        && request.resource.data.status == 'active';
+      allow update: if admin() || (manager() && resource.data.role == 'user' && request.resource.data.role == 'user'
+        && request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'username']));
+      allow delete: if admin();
+    }
+
+    match /games/{gameId} {
+      allow read: if hasProfile();
+      allow create, update, delete: if admin();
+    }
+
+    match /credentials/{credentialId} {
+      allow read: if manager() || (hasProfile() && resource.data.userId == request.auth.uid);
+      allow create: if manager() || (hasProfile() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'gameId', 'username', 'password', 'updatedAt']));
+      allow update: if manager() || (hasProfile() && resource.data.userId == request.auth.uid
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.keys().hasOnly(['userId', 'gameId', 'username', 'password', 'updatedAt']));
+      allow delete: if manager();
+    }
+
+    match /transactions/{transactionId} {
+      allow read: if manager() || (hasProfile() && resource.data.userId == request.auth.uid);
+      allow create: if manager() && request.resource.data.kind in ['deposit', 'withdrawal']
+        && request.resource.data.amount is number && request.resource.data.amount > 0
+        && request.resource.data.keys().hasOnly(['userId', 'kind', 'amount', 'createdAt', 'recordedBy']);
+      allow update, delete: if admin();
+    }
+
+    match /claims/{claimId} {
+      allow read: if manager() || (hasProfile() && resource.data.userId == request.auth.uid);
+      // Claims start as requests for review. The browser cannot approve or pay itself.
+      allow create: if hasProfile() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.period in ['daily', 'weekly']
+        && request.resource.data.loss is number && request.resource.data.loss >= 0
+        && request.resource.data.amount is number && request.resource.data.amount >= 0
+        && request.resource.data.keys().hasOnly(['userId', 'period', 'periodKey', 'loss', 'amount', 'status', 'createdAt'])
+        && !exists(/databases/$(database)/documents/claims/$(claimId));
+      allow update: if manager() && request.resource.data.userId == resource.data.userId
+        && request.resource.data.status in ['approved', 'rejected']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']);
+      allow delete: if admin();
     }
   }
 }
