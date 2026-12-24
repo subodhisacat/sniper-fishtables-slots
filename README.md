@@ -11,7 +11,7 @@ A simple Next.js game portal backed by Firebase Authentication and the existing 
 
 ## Firebase setup
 
-Email/password and Google Authentication are enabled. Players can create their own accounts with either method; new accounts start with the `user` role. The app uses the Firebase browser SDK directly, so it does not require a service-account key or paid server functions. Firestore Security Rules control access to every record.
+Email/password Authentication is enabled. Players can create their own accounts with email and password; new accounts start with the `user` role. The app uses the Firebase browser SDK directly, so it does not require a service-account key or paid server functions. Firestore Security Rules control access to every record.
 
 ### First admin account
 
