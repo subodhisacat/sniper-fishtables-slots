@@ -11,14 +11,14 @@ service cloud.firestore {
 
     match /users/{uid} {
       allow get, list: if admin() || (hasProfile() && role() == 'staff') || owns(uid);
-      allow create: if request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt'])
-        && request.resource.data.status == 'active'
+      allow create: if request.resource.data.status == 'active'
+        && request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt', 'referralCode', 'referredBy', 'usedReferralCode'])
         && ((admin() && request.resource.data.role in ['admin', 'staff', 'user'])
           || (manager() && request.resource.data.role == 'user')
           || (owns(uid) && request.resource.data.role == 'user'
             && request.resource.data.email == request.auth.token.email));
       allow update: if admin() || (manager() && resource.data.role == 'user' && request.resource.data.role == 'user'
-        && request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['email', 'username', 'role', 'status', 'createdAt', 'referralCode', 'referredBy', 'usedReferralCode'])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['email', 'username']));
       allow delete: if admin();
     }
@@ -56,10 +56,43 @@ service cloud.firestore {
         && request.resource.data.amount is number && request.resource.data.amount >= 0
         && request.resource.data.keys().hasOnly(['userId', 'period', 'periodKey', 'loss', 'amount', 'status', 'createdAt'])
         && !exists(/databases/$(database)/documents/claims/$(claimId));
-      allow update: if manager() && request.resource.data.userId == resource.data.userId
-        && request.resource.data.status in ['approved', 'rejected']
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']);
+      allow update: if (manager() && request.resource.data.userId == resource.data.userId
+          && request.resource.data.status in ['approved', 'rejected']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt']))
+        || (hasProfile() && resource.data.userId == request.auth.uid && resource.data.status == 'rejected'
+          && request.resource.data.userId == request.auth.uid && request.resource.data.status == 'pending'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'loss', 'amount', 'createdAt']));
       allow delete: if admin();
+    }
+
+    match /referralCodes/{code} {
+      // Referral codes are public, shareable lookup records and contain no email or credentials.
+      allow get: if true;
+      allow list: if manager();
+      allow create: if manager() || (hasProfile() && request.resource.data.userId == request.auth.uid
+        && request.resource.data.code == code
+        && request.resource.data.keys().hasOnly(['userId', 'code', 'createdAt']));
+      allow update: if admin();
+      allow delete: if admin();
+    }
+
+    match /referralBonuses/{bonusId} {
+      allow read: if manager() || (hasProfile() && resource.data.referrerId == request.auth.uid);
+      allow create: if manager()
+        && request.resource.data.keys().hasOnly(['referrerId', 'playerId', 'transactionId', 'depositAmount', 'firstDeposit', 'bonusRate', 'amount', 'status', 'createdAt'])
+        && request.resource.data.depositAmount is number && request.resource.data.depositAmount > 0
+        && request.resource.data.amount is number && request.resource.data.amount >= 0
+        && request.resource.data.status == 'pending';
+      allow update: if manager() && request.resource.data.referrerId == resource.data.referrerId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewedAt'])
+        && request.resource.data.status in ['approved', 'rejected'];
+      allow delete: if admin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if hasProfile();
+      allow list: if admin();
+      allow create, update, delete: if admin();
     }
   }
 }

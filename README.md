@@ -32,7 +32,10 @@ Use the exact UID as the document ID. Sign in with the same email and password. 
 ## Access and rewards
 
 - Players can view games and their own game login details.
+- Players can self-register with email/password and optionally enter a referral code.
 - Staff can create and manage player profiles and record deposits or withdrawals.
 - Admins can manage staff, players, games, and account status.
+- Admins can review date-filtered deposit/withdrawal reports and manage the Facebook and Instagram links on the player Contact page.
 - Game credentials are stored in Firestore and readable only by that player and authorized staff/admins.
 - Daily 5% rakeback and weekly 2% bonuses are submitted as claim requests. Staff or admins review the transaction history and approve or reject a request; the website does not send payments or credit an external wallet.
+- Referrers receive a tracked pending bonus of 50% of the invited player's first deposit plus 2% of each deposit (52% total on the first deposit). Staff/admins review these records; actual payment is handled outside the portal.
